@@ -197,8 +197,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .zoom-bar { display: flex; justify-content: flex-end; gap: .5rem; padding: max(.5rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) .5rem; background: white; border-bottom: 1px solid #ccc; }
     .zoom-image { flex: 1; min-height: 0; overflow: auto; touch-action: none; overscroll-behavior: contain; overflow-anchor: none; cursor: grab; }
     .zoom-image:active { cursor: grabbing; }
-    .zoom-stage { display: grid; place-items: center; width: max-content; min-width: 100%; min-height: 100%; }
-    .zoom-image img { display: block; max-width: none; height: auto; user-select: none; -webkit-user-select: none; }
+    .zoom-stage { display: grid; place-items: center; width: 100%; min-height: 100%; margin-inline: auto; }
+    .zoom-image img { display: block; width: 100%; min-width: 0; height: auto; user-select: none; -webkit-user-select: none; }
+    @media (max-width: 40rem), (hover: none) and (pointer: coarse) {
+      .zoom-bar {
+        order: 1;
+        flex: none;
+        border-top: 1px solid #ccc;
+        border-bottom: 0;
+        padding: .5rem max(.75rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+      }
+    }
     li { margin-block: .4rem; }
     td, th { text-align: left; vertical-align: top; padding: .6rem; border-bottom: 1px solid #ccc; }
     table { border-collapse: collapse; width: 100%; font-size: .94rem; }
@@ -2235,24 +2244,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     restoreTab();
     const zoom = document.getElementById('zoom');
     const area = zoom.querySelector('.zoom-image');
+    const stage = zoom.querySelector('.zoom-stage');
     const zoomed = zoom.querySelector('img');
     const minus = document.getElementById('zoom-out');
     const plus = document.getElementById('zoom-in');
     const pointers = new Map();
-    let fitWidth = 0;
     let scale = 1;
     let trackpadScale = null;
     const maxScale = 6;
 
-    function measureFit() {
+    function renderScale(nextScale) {
       const sourceWidth = Number(zoomed.getAttribute('width'));
       const sourceHeight = Number(zoomed.getAttribute('height'));
-      return Math.min(sourceWidth, area.clientWidth, area.clientHeight * sourceWidth / sourceHeight);
-    }
-
-    function renderScale() {
-      zoomed.style.width = fitWidth * scale + 'px';
-      minus.disabled = scale <= 1;
+      const minScale = Math.min(1, sourceWidth / area.clientWidth, area.clientHeight * sourceWidth / (sourceHeight * area.clientWidth));
+      scale = Math.max(minScale, Math.min(maxScale, nextScale));
+      stage.style.width = scale * 100 + '%';
+      minus.disabled = scale <= minScale;
       plus.disabled = scale >= maxScale;
     }
 
@@ -2267,24 +2274,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (!before.width || !before.height) return;
       const x = (from.x - before.left) / before.width;
       const y = (from.y - before.top) / before.height;
-      scale = Math.max(1, Math.min(maxScale, scale * factor));
-      renderScale();
+      renderScale(scale * factor);
       const after = zoomed.getBoundingClientRect();
       area.scrollBy(after.left + x * after.width - to.x, after.top + y * after.height - to.y);
     }
 
     document.querySelectorAll('.shot').forEach(button => button.addEventListener('click', () => {
       const picture = button.querySelector('img');
-      const thumbnailWidth = picture.getBoundingClientRect().width;
       zoomed.width = picture.naturalWidth || picture.width;
       zoomed.height = picture.naturalHeight || picture.height;
       zoomed.src = picture.src;
       zoomed.alt = picture.alt;
       zoom.showModal();
-      fitWidth = measureFit();
-      scale = Math.max(1, Math.min(maxScale, thumbnailWidth * 1.5 / fitWidth));
-      renderScale();
-      area.scrollTo((area.scrollWidth - area.clientWidth) / 2, 0);
+      renderScale(1);
+      area.scrollTo(0, 0);
     }));
     minus.addEventListener('click', () => magnify(1 / 1.5));
     plus.addEventListener('click', () => magnify(1.5));
@@ -2295,8 +2298,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     });
     window.addEventListener('resize', () => {
       if (!zoom.open) return;
-      fitWidth = measureFit();
-      renderScale();
+      renderScale(scale);
     });
 
     function gesture() {
